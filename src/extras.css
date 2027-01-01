@@ -1,0 +1,3 @@
+#xError{color:var(--ink);border-left:4px solid var(--bad);padding-left:12px}
+#xBluefy{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:10px;background:var(--accent);color:#000;font-weight:600;text-decoration:none}
+#xText{display:block;width:100%;height:28vh;margin:0 0 14px;padding:10px;border:1px solid var(--track);border-radius:10px;background:#000;color:#fff;font:13px/1.4 ui-monospace,Menlo,monospace}
