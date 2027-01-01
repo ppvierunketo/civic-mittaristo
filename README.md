@@ -8,7 +8,7 @@ Auton OBD2-mittaristo iPhonelle. Lukee BLE-ELM327-adapteria (Vgate iCar Pro Blue
 
 1. Asenna iPhoneen [Bluefy](https://apps.apple.com/app/id1492822055). Safari ei tue Bluetoothia verkkosivuilla.
 2. Kytke adapteri auton OBD-liittimeen ja virta päälle. Älä parita adapteria iPhonen asetuksissa.
-3. Avaa sovelluksen osoite Bluefyssä, paina **Hae adapteri** ja valitse **IOS-Vlink**.
+3. Avaa Bluefyssä https://ppvierunketo.github.io/civic-mittaristo/, paina **Hae adapteri** ja valitse **IOS-Vlink**.
 
 - Sivun avaaminen tarvitsee nettiyhteyden, mittaaminen ei.
 - Adapteri palvelee yhtä sovellusta kerrallaan. Sulje muut OBD-sovellukset.
