@@ -2,6 +2,8 @@
 
 Auton OBD2-mittaristo iPhonelle. Lukee BLE-ELM327-adapteria (Vgate iCar Pro Bluetooth 4.0) suoraan verkkosivulta. Sovellus vain lukee autoa: se ei poista vikakoodeja eikä muuta asetuksia.
 
+Mukana ovat muokattava mittarinäkymä, ajojen tallennus ja CSV-vienti, punainen yötila, vikakoodit lisätietoineen ja päästötestien tila. Ominaisuuksiin on otettu ideoita [Torque Deckistä](https://github.com/weellio/torquedeck); koodi on omaa.
+
 **Tila:** testattu simuloidulla adapterilla selaimessa. Ei vielä testattu oikealla adapterilla, iPhonella eikä autossa.
 
 ## Käyttö
@@ -29,4 +31,6 @@ Auton OBD2-mittaristo iPhonelle. Lukee BLE-ELM327-adapteria (Vgate iCar Pro Blue
 | `src/obd.js` | ELM327-komennot, mittaukset, simuloitu auto |
 | `src/bluetooth.js` | BLE-yhteys adapteriin |
 | `src/app.js` | Istunto ja uudelleenyritykset |
+| `src/drives.js` | Ajojen tallennus, käyrät ja CSV-vienti |
+| `src/faults.js` | Vikakoodien lisätiedot ja päästötestit |
 | `src/extras.js` | Yhteyteen liittyvät napit ja loki |

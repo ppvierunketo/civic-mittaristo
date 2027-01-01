@@ -28,7 +28,7 @@ swap('show("forget",', 'show("forget",false&&')  # tilalla extras.js:n Lopeta yh
 swap('},12000)', '},1500)')  # demo alkaa nyt heti
 swap("<title>Civic-mittaristo</title>", """<title>Civic-mittaristo</title>
 <meta name="claude:search" content="Auton OBD2-mittaristo puhelimelle. Lukee ELM327-yhteensopivaa BLE-adapteria suoraan Bluefy-selaimessa ja toimii muualla demona simuloidulla autolla. Muokattavat mittarit, arvokäyrät, matka, kiihdytys ja vikakoodit. Car dashboard, OBD gauges, trouble codes.">""")
-code = "\n".join((here / f).read_text() for f in ["obd.js", "bluetooth.js", "app.js", "extras.js"])
+code = "\n".join((here / f).read_text() for f in ["obd.js", "bluetooth.js", "app.js", "drives.js", "faults.js", "extras.js"])
 assert "</script" not in code
 page = page.replace("</style>", (here / "extras.css").read_text() + "</style>", 1)
 page = page.replace("<script>", "<script>\n" + code + "</script>\n<script>", 1)

@@ -23,7 +23,7 @@ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-
 button{min-height:44px;padding:8px 14px;border:0;border-radius:10px;background:var(--track);color:var(--ink);font:inherit;font-weight:600;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button:disabled{opacity:.5}
-#views{overflow:hidden}
+#views{overflow:hidden;position:relative}
 .view{height:100%;overflow-y:auto;padding:8px 16px 20px}
 #drive{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(32px,1fr);grid-auto-flow:row dense;gap:6px;max-width:560px;margin:0 auto;padding:4px 12px 10px}
 .block{position:relative;overflow:hidden;border-radius:12px}
@@ -107,6 +107,19 @@ dialog h3{font-size:16px;margin:18px 0 8px}
 .danger{background:#b3261e;color:#fff;width:100%;margin-top:20px}
 textarea{width:100%;height:84px;margin:10px 0;padding:10px;border:1px solid var(--soft);border-radius:10px;background:var(--bg);color:var(--ink);font:16px/1.3 ui-monospace,monospace;resize:none}
 #close{width:100%;margin-top:12px}
+#night{display:grid;place-items:center;padding:0;width:44px;flex:none}
+#night[aria-pressed=true]{background:var(--accent);color:#000}
+.find{display:flex;align-items:center;min-height:44px;color:var(--ink);font-size:15px;margin-bottom:-10px}
+.line span:first-child{line-height:1.2}.line span:first-child small{font-size:13px;font-variant-numeric:tabular-nums}
+.night{--bad:#ff3b24;--good:#b32a18}
+.night #bar.cold,.night #bar.good{background:#3a0d07;color:#ff4a2e}
+.night #bar.bad,.night .value.hot,.night .danger,.night .main{background:#ff3b24;color:#000}
+.night .hot .name,.night .hot small,.night .hot b{color:#000}
+.night .shift .g{background:#8a1f12}.night .shift .y{background:#d0311d}.night .shift .r{background:#ff6a50}
+.night .eco .track div{background:var(--accent)!important}
+.alarm #views:after{content:"";position:absolute;inset:0;pointer-events:none;animation:alarm 1s steps(2,jump-none) infinite alternate}
+@keyframes alarm{from{box-shadow:inset 0 0 0 6px transparent}to{box-shadow:inset 0 0 0 6px var(--bad)}}
+@media(prefers-reduced-motion:reduce){.alarm #views:after{animation:none;box-shadow:inset 0 0 0 6px var(--bad)}}
 @media(orientation:landscape) and (max-height:560px){
 #app{min-height:300px;grid-template:auto minmax(0,1fr)/84px minmax(0,1fr)}
 nav{grid-row:1/3;grid-column:1;grid-template:repeat(4,1fr)/1fr;border:0;border-right:1px solid var(--track)}
@@ -120,7 +133,7 @@ dialog{max-height:calc(100% - 16px);width:min(50%,380px);margin:8px 8px 8px auto
 </head>
 <body>
 <div id="app">
-<div id="bar"><span id="dot"></span><span id="text" role="status">Yhdistetään mittaristoon…</span><button id="stop" hidden>Lopeta demo</button><button id="look">Muokkaa</button></div>
+<div id="bar"><span id="dot"></span><span id="text" role="status">Yhdistetään mittaristoon…</span><button id="stop" aria-label="Lopeta demo" hidden>Lopeta</button><button id="night" aria-label="Punainen yötila" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z" fill="currentColor"/></svg></button><button id="look">Muokkaa</button></div>
 <div id="views">
 
 <div class="view" id="setup" hidden>
@@ -131,7 +144,7 @@ dialog{max-height:calc(100% - 16px);width:min(50%,380px);margin:8px 8px 8px auto
 
 <div class="view" id="drive" hidden></div>
 
-<div class="view" id="values" hidden><h1>Arvot</h1><p>Käyrä näyttää viimeisen minuutin.</p><div id="lines"></div></div>
+<div class="view" id="values" hidden><h1>Arvot</h1><p>Käyrä näyttää viimeisen minuutin. Nimen alla ovat pienin ja suurin arvo yhteyden aikana.</p><div id="lines"></div></div>
 
 <div class="view" id="trip" hidden>
 <h1>Kiihdytys 0–100 km/h</h1>
@@ -162,13 +175,16 @@ const MAX_RPM=7000,COLD_BELOW=70,COLD_RPM=3000,HOT_FROM=110,LOW_VOLT=12;
 const METRICS=[["speed","Nopeus","km/h",0,0,200],["rpm","Kierrokset","r/min",0,0,MAX_RPM],["l100","Kulutus","l/100 km",1,0,15],["lph","Kulutus nyt","l/h",1,0,15],["coolant","Jäähdytys\u00adneste","°C",0,40,120],["volt","Jännite","V",1,10,15],
 ["fuel","Polttoaine","%",0,0,100],["ambient","Ulkoilma","°C",0,-30,40],["throttle","Kaasuläppä","%",0,0,100],["load","Moottorin kuorma","%",0,0,100],["intake","Imuilma","°C",0,-20,80],
 ["oil","Moottoriöljy","°C",0,40,150],["maf","Ilmamassa","g/s",1,0,120],["map","Imusarjan paine","kPa",0,0,110],["timing","Sytytys\u00adennakko","°",1,-10,50],["stft","Seoskorjaus, lyhyt","%",1,-25,25],["ltft","Seoskorjaus, pitkä","%",1,-25,25]];
-const CODES={P0128:"Jäähdytysneste lämpenee liian hitaasti (termostaatti)",P0133:"Happitunnistin 1 reagoi hitaasti",P0135:"Happitunnistimen 1 lämmitys",P0141:"Happitunnistimen 2 lämmitys",P0171:"Seos liian laiha",P0172:"Seos liian rikas",P0300:"Satunnaisia sytytyskatkoja",P0301:"Sytytyskatkoja, sylinteri 1",P0302:"Sytytyskatkoja, sylinteri 2",P0303:"Sytytyskatkoja, sylinteri 3",P0304:"Sytytyskatkoja, sylinteri 4",P0335:"Kampiakselin asentotunnistin",P0340:"Nokka-akselin asentotunnistin",P0420:"Katalysaattorin teho alle rajan",P0442:"Pieni vuoto polttoainehöyryjärjestelmässä",P0455:"Suuri vuoto polttoainehöyryjärjestelmässä",P0562:"Järjestelmän jännite matala"};
+const CODES={P0010:"Nokka-akselin säätöventtiili",P0011:"Nokka-akselin ajoitus liian aikaisella",P0012:"Nokka-akselin ajoitus liian myöhäisellä",P0030:"Happitunnistimen 1 lämmityspiiri",P0101:"Ilmamassamittarin lukema poikkeaa",P0102:"Ilmamassamittarin signaali matala",P0103:"Ilmamassamittarin signaali korkea",P0107:"Imusarjan paineanturi, signaali matala",P0108:"Imusarjan paineanturi, signaali korkea",P0112:"Imuilman lämpötila-anturi, signaali matala",P0113:"Imuilman lämpötila-anturi, signaali korkea",P0117:"Jäähdytysnesteen lämpötila-anturi, signaali matala",P0118:"Jäähdytysnesteen lämpötila-anturi, signaali korkea",P0122:"Kaasuläpän asentotunnistin, signaali matala",P0123:"Kaasuläpän asentotunnistin, signaali korkea",P0125:"Jäähdytysneste ei lämpene riittävästi",P0131:"Happitunnistin 1, jännite matala",P0132:"Happitunnistin 1, jännite korkea",P0134:"Happitunnistin 1 ei toimi",P0137:"Happitunnistin 2, jännite matala",P0138:"Happitunnistin 2, jännite korkea",P0139:"Happitunnistin 2 reagoi hitaasti",P0201:"Suutin 1, virtapiiri",P0202:"Suutin 2, virtapiiri",P0203:"Suutin 3, virtapiiri",P0204:"Suutin 4, virtapiiri",P0325:"Nakutustunnistimen virtapiiri",P0339:"Kampiakselin asentotunnistin, katkonainen signaali",P0351:"Sytytyspuola 1, virtapiiri",P0352:"Sytytyspuola 2, virtapiiri",P0353:"Sytytyspuola 3, virtapiiri",P0354:"Sytytyspuola 4, virtapiiri",P0401:"Pakokaasun takaisinkierrätys (EGR), virtaus liian pieni",P0441:"Polttoainehöyryjärjestelmän virtaus väärä",P0443:"Polttoainehöyryventtiilin virtapiiri",P0456:"Hyvin pieni vuoto polttoainehöyryjärjestelmässä",P0457:"Polttoainehöyryvuoto, tarkista tankin korkki",P0500:"Nopeustunnistin",P0505:"Tyhjäkäynnin säätö",P0506:"Tyhjäkäynti liian matala",P0507:"Tyhjäkäynti liian korkea",P0563:"Järjestelmän jännite korkea",P0700:"Vaihteiston ohjauksessa vika",P0128:"Jäähdytysneste lämpenee liian hitaasti (termostaatti)",P0133:"Happitunnistin 1 reagoi hitaasti",P0135:"Happitunnistimen 1 lämmitys",P0141:"Happitunnistimen 2 lämmitys",P0171:"Seos liian laiha",P0172:"Seos liian rikas",P0300:"Satunnaisia sytytyskatkoja",P0301:"Sytytyskatkoja, sylinteri 1",P0302:"Sytytyskatkoja, sylinteri 2",P0303:"Sytytyskatkoja, sylinteri 3",P0304:"Sytytyskatkoja, sylinteri 4",P0335:"Kampiakselin asentotunnistin",P0340:"Nokka-akselin asentotunnistin",P0420:"Katalysaattorin teho alle rajan",P0442:"Pieni vuoto polttoainehöyryjärjestelmässä",P0455:"Suuri vuoto polttoainehöyryjärjestelmässä",P0562:"Järjestelmän jännite matala"};
+window.CODES=CODES;window.METRICS=METRICS;
 const COLORS=[["Sininen","#4db8ff"],["Turkoosi","#2dd4cf"],["Vihreä","#3ddc84"],["Keltainen","#ffd23d"],["Oranssi","#ff9a3d"],["Punainen","#ff6b5e"],["Pinkki","#ff7ac0"],["Violetti","#ab8dff"],["Valkoinen","#f2f2ee"]];
 // taustan nimi ja värit: bg, panel, track, ink, soft, off, zone, seg, sheet
 const GROUNDS={musta:["Musta","#000","#15171a","#2a2e33","#fff","#aab2ba","#23272b","#4a1f1c","#15181a","#1b1e22"],
 harmaa:["Harmaa","#1c1f23","#2a2e34","#3c424a","#fff","#b9c0c8","#383e45","#5c2a26","#282c31","#2a2e34"],
 sininen:["Yönsininen","#071426","#10233d","#21395a","#fff","#a9bdd6","#1b3150","#4f2230","#0e2038","#132a48"],
 vaalea:["Vaalea","#f3f4f5","#fff","#d3d8dd","#0d1013","#4c545c","#d3d8dd","#f3bcb6","#e6e9ec","#fff"]};
+// Yötila korvaa kaikki värit punaisen sävyillä mutta ei muuta tallennettua asettelua.
+const NIGHT=["Yö","#000","#120302","#3a0d07","#ff4a2e","#c23a24","#230704","#3a0d07","#140403","#170504"];
 const show=(id,on)=>{$(id).hidden=!on};
 const number=(v,d)=>v.toLocaleString("fi-FI",{minimumFractionDigits:d,maximumFractionDigits:d});
 const post=(path,body)=>fetch(path,{method:"POST",body:new URLSearchParams(body||{})}).catch(()=>{});
@@ -210,7 +226,7 @@ for(const i of list){if(i.t==="gauge"&&Object.hasOwn(FACES,o.face))i.s=o.face;if
 }
 return p;
 }
-let prefs,editing=false,view="drive",now={},demo=false,running=false,misses=0,foundKey="",codeKey="";
+let prefs,night=!!load("civic-night",{on:false}).on,editing=false,view="drive",now={},demo=false,running=false,misses=0,foundKey="",codeKey="";
 
 // --- Mittarityylit. Jokainen palauttaa piirtofunktion (kierrokset, nopeus). ---
 const cls=(e,c)=>{if(e.getAttribute("class")!==c)e.setAttribute("class",c)};
@@ -321,12 +337,12 @@ const items=()=>sideways.matches?prefs.wide:prefs.tall;
 const columns=()=>sideways.matches?8:4;
 let parts=[];
 // Valkoinen ei näy vaalealla taustalla, joten se vaihtuu siellä mustaksi.
-const visible=c=>prefs.ground==="vaalea"&&c.toLowerCase()==="#f2f2ee"?"#0d1013":c;
+const visible=c=>night?"#ff3b24":prefs.ground==="vaalea"&&c.toLowerCase()==="#f2f2ee"?"#0d1013":c;
 function applyLook(){
-const root=document.documentElement.style,g=GROUNDS[prefs.ground];
+const root=document.documentElement.style,g=night?NIGHT:GROUNDS[prefs.ground];
 ["bg","panel","track","ink","soft","off","zone","seg","sheet"].forEach((k,i)=>root.setProperty("--"+k,g[i+1]));
-root.setProperty("--accent",visible(prefs.color));root.colorScheme=prefs.ground==="vaalea"?"light":"dark";
-document.body.classList.toggle("plain",prefs.plain);
+root.setProperty("--accent",visible(prefs.color));root.colorScheme=prefs.ground==="vaalea"&&!night?"light":"dark";
+document.body.classList.toggle("plain",prefs.plain);document.body.classList.toggle("night",night);$("night").setAttribute("aria-pressed",night);
 save("civic-layout",prefs);
 parts=[];
 $("drive").replaceChildren(...items().map((item,i)=>{
@@ -359,13 +375,13 @@ for(const p of parts)if(p.frame)p.frame(at.rpm,at.speed,t);
 }
 
 // --- Arvot ja käyrät ---
-const lines={},history={};let sampled=0;
+const lines={},history={},extremes={};let sampled=0;
 function remember(t){
 if(t-sampled<1000)return;
 sampled=t;
 for(const [key] of METRICS){
 const h=history[key]=history[key]||[];
-if(now[key]!=null)h.push([t,now[key]]);
+if(now[key]!=null){h.push([t,now[key]]);const e=extremes[key]=extremes[key]||[now[key],now[key]];e[0]=Math.min(e[0],now[key]);e[1]=Math.max(e[1],now[key])}
 while(h.length&&t-h[0][0]>60000)h.shift();
 }
 if(view==="values")drawCurves(t);
@@ -382,11 +398,12 @@ if(!lines[key]){
 if(now[key]==null)continue;
 const box=make("div","");box.className="line";
 box.innerHTML='<span></span><svg viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><polyline/></svg><span><b></b> <small></small></span>';
-box.children[0].textContent=label;box.querySelector("small").textContent=unit;
-lines[key]={box,value:box.querySelector("b"),curve:box.querySelector("polyline")};
+box.children[0].append(label,document.createElement("br"),make("small",""));box.lastChild.querySelector("small").textContent=unit;
+lines[key]={box,range:box.querySelector("small"),value:box.querySelector("b"),curve:box.querySelector("polyline")};
 $("lines").replaceChildren(...METRICS.filter(m=>lines[m[0]]).map(m=>lines[m[0]].box));
 }
 setText(lines[key].value,now[key]==null?"–":number(now[key],digits));
+const e=extremes[key];setText(lines[key].range,e?number(e[0],digits)+" … "+number(e[1],digits):"");
 }
 }
 
@@ -397,7 +414,7 @@ function switchMode(){
 trip=demo?emptyTrip():load("civic-trip",emptyTrip());
 best=demo?{s:null}:load("civic-best",{s:null});
 run=null;armed=0;before=null;
-for(const k in history)delete history[k];
+for(const k in history){delete history[k];delete extremes[k]}
 }
 function measure(t){
 const v=now.speed,dt=before?t-before.t:0;
@@ -463,7 +480,7 @@ done:(s.demo?"Demo: ":"")+(s.dtcs.length?"autossa on tallennettuna":"ei tallenne
 const codes=s.dtcStatus==="done"?s.dtcs:[],key=codes.join();
 if(key===codeKey)return;
 codeKey=key;
-$("codes").replaceChildren(...codes.map(c=>{const li=make("li",c);li.append(document.createElement("br"),make("small",CODES[c]||"Hae selitys koodilla ja automallilla."));return li}));
+$("codes").replaceChildren(...codes.map(c=>{const li=make("li",c);li.append(document.createElement("br"),make("small",CODES[c]||"Tälle koodille ei ole selitystä."));const a=make("a","Hae netistä");a.className="find";a.target="_blank";a.rel="noopener";a.href="https://www.google.com/search?q="+encodeURIComponent(c+" Honda Civic 1.8 2013");li.append(a);return li}));
 $("tabs").lastChild.textContent=codes.length?"Viat ("+codes.length+")":"Viat";
 }
 
@@ -495,11 +512,16 @@ if(running){
 now=s.values;
 measure(t);remember(t);redraw(t);drawFaults(s);
 const n=notice(t);
+document.body.classList.toggle("alarm",!!n&&n[0]==="bad");
+// Ajossa ei muokata.
+const moving=!demo&&now.speed>5;
+if(moving&&editing)$("look").onclick();
+$("look").disabled=moving;
 $("bar").className=n?n[0]:"";
 setText($("text"),n?n[1]:demo?"Demo, simuloitu auto":"Yhdistetty: "+s.adapter);
 $("dot").className="on";
 }else{
-now={};before=null;wasCold=false;
+now={};before=null;wasCold=false;document.body.classList.remove("alarm");$("look").disabled=false;
 $("bar").className="";$("dot").className=s.status==="silent"||s.status==="lost"?"bad":"";
 setText($("text"),info[0]);setText($("title"),info[1]);setText($("help"),info[2]);
 show("search",s.status==="idle");
@@ -554,6 +576,7 @@ $("undo").disabled=!undo.length;
 if(editing){$("bar").className="";setText($("text"),HINT)}
 applyLook();showView();
 };
+$("night").onclick=()=>{night=!night;save("civic-night",{on:night});applyLook();mark()};
 $("undo").onclick=()=>{if(undo.length){prefs=JSON.parse(undo.pop());$("undo").disabled=!undo.length;applyLook()}};
 
 const inside=(r,e)=>e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;

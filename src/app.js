@@ -2,7 +2,7 @@
 "use strict";
 {
 const {Elm,Car,SimLink,sleep}=OBD;
-const state={status:Ble.supported()?"idle":"unsupported",demo:false,adapter:"",values:{},found:[],dtcStatus:"none",dtcs:[],speedAt:0,error:""};
+const state={status:Ble.supported()?"idle":"unsupported",demo:false,adapter:"",values:{},found:[],dtcStatus:"none",dtcs:[],report:null,error:""};
 const home=state.status,lines=[];
 let session=null,wantDtcs=false;
 const log=text=>{lines.push(new Date().toLocaleTimeString("fi-FI")+" "+text);if(lines.length>400)lines.splice(100,1)};  // alku säilyy, koska vika näkyy usein siinä
@@ -28,7 +28,7 @@ if(old&&old.link)old.link.close();else if(old&&old.device)try{old.device.gatt.di
 dim(true);
 if(screen){screen.release().catch(()=>{});screen=null}
 clear(home);
-Object.assign(state,{demo:false,dtcStatus:"none",dtcs:[],error});
+Object.assign(state,{demo:false,dtcStatus:"none",dtcs:[],report:null,error});
 }
 // Lukee autoa, kunnes yhteys katkeaa tai käyttäjä lopettaa.
 async function read(mine){
@@ -39,13 +39,13 @@ if(result==="ok"&&live()){state.status="running";mine.seen=true}
 while(result==="ok"&&live()){
 if(wantDtcs){
 wantDtcs=false;
-const codes=await car.readDtcs();
+const report=await car.readReport();
 if(!live())return;
-state.dtcs=codes||[];state.dtcStatus=codes?"done":"failed";
+state.report=report;state.dtcs=report?report.stored:[];state.dtcStatus=report?"done":"failed";
 }
 result=await car.poll();
 if(!live())return;
-state.values=car.values();state.speedAt=car.data.speed?car.data.speed.at:0;
+state.values=car.values();
 }
 if(!live()||result==="lost")return;
 clear("silent");

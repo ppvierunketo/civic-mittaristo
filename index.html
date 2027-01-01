@@ -24,7 +24,7 @@ padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-
 button{min-height:44px;padding:8px 14px;border:0;border-radius:10px;background:var(--track);color:var(--ink);font:inherit;font-weight:600;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button:disabled{opacity:.5}
-#views{overflow:hidden}
+#views{overflow:hidden;position:relative}
 .view{height:100%;overflow-y:auto;padding:8px 16px 20px}
 #drive{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(32px,1fr);grid-auto-flow:row dense;gap:6px;max-width:560px;margin:0 auto;padding:4px 12px 10px}
 .block{position:relative;overflow:hidden;border-radius:12px}
@@ -108,6 +108,19 @@ dialog h3{font-size:16px;margin:18px 0 8px}
 .danger{background:#b3261e;color:#fff;width:100%;margin-top:20px}
 textarea{width:100%;height:84px;margin:10px 0;padding:10px;border:1px solid var(--soft);border-radius:10px;background:var(--bg);color:var(--ink);font:16px/1.3 ui-monospace,monospace;resize:none}
 #close{width:100%;margin-top:12px}
+#night{display:grid;place-items:center;padding:0;width:44px;flex:none}
+#night[aria-pressed=true]{background:var(--accent);color:#000}
+.find{display:flex;align-items:center;min-height:44px;color:var(--ink);font-size:15px;margin-bottom:-10px}
+.line span:first-child{line-height:1.2}.line span:first-child small{font-size:13px;font-variant-numeric:tabular-nums}
+.night{--bad:#ff3b24;--good:#b32a18}
+.night #bar.cold,.night #bar.good{background:#3a0d07;color:#ff4a2e}
+.night #bar.bad,.night .value.hot,.night .danger,.night .main{background:#ff3b24;color:#000}
+.night .hot .name,.night .hot small,.night .hot b{color:#000}
+.night .shift .g{background:#8a1f12}.night .shift .y{background:#d0311d}.night .shift .r{background:#ff6a50}
+.night .eco .track div{background:var(--accent)!important}
+.alarm #views:after{content:"";position:absolute;inset:0;pointer-events:none;animation:alarm 1s steps(2,jump-none) infinite alternate}
+@keyframes alarm{from{box-shadow:inset 0 0 0 6px transparent}to{box-shadow:inset 0 0 0 6px var(--bad)}}
+@media(prefers-reduced-motion:reduce){.alarm #views:after{animation:none;box-shadow:inset 0 0 0 6px var(--bad)}}
 @media(orientation:landscape) and (max-height:560px){
 #app{min-height:300px;grid-template:auto minmax(0,1fr)/84px minmax(0,1fr)}
 nav{grid-row:1/3;grid-column:1;grid-template:repeat(4,1fr)/1fr;border:0;border-right:1px solid var(--track)}
@@ -120,11 +133,19 @@ dialog{max-height:calc(100% - 16px);width:min(50%,380px);margin:8px 8px 8px auto
 #xError{color:var(--ink);border-left:4px solid var(--bad);padding-left:12px}
 #xBluefy{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:10px;background:var(--accent);color:#000;font-weight:600;text-decoration:none}
 #xText{display:block;width:100%;height:28vh;margin:0 0 14px;padding:10px;border:1px solid var(--track);border-radius:10px;background:#000;color:#fff;font:13px/1.4 ui-monospace,Menlo,monospace}
+li .drive{display:block;width:100%;margin:0;padding:0;background:none;text-align:left;font-weight:600}
+.drive small{display:block;margin-top:2px}
+#xDrive{max-height:88%}
+#xDrive .facts,.pair{grid-template-columns:1fr 1fr}
+.chart svg{display:block;width:100%;height:150px;margin-bottom:12px;background:var(--bg);border-radius:10px}
+.chart polyline{fill:none;stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke}
+#xDriveClose{width:100%;margin-top:10px}
+.tests li{display:flex;justify-content:space-between;gap:12px}.tests b{font-weight:600}
 </style>
 </head>
 <body>
 <div id="app">
-<div id="bar"><span id="dot"></span><span id="text" role="status">Yhdistetään mittaristoon…</span><button id="stop" hidden>Lopeta demo</button><button id="look">Muokkaa</button></div>
+<div id="bar"><span id="dot"></span><span id="text" role="status">Yhdistetään mittaristoon…</span><button id="stop" aria-label="Lopeta demo" hidden>Lopeta</button><button id="night" aria-label="Punainen yötila" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z" fill="currentColor"/></svg></button><button id="look">Muokkaa</button></div>
 <div id="views">
 
 <div class="view" id="setup" hidden>
@@ -135,7 +156,7 @@ dialog{max-height:calc(100% - 16px);width:min(50%,380px);margin:8px 8px 8px auto
 
 <div class="view" id="drive" hidden></div>
 
-<div class="view" id="values" hidden><h1>Arvot</h1><p>Käyrä näyttää viimeisen minuutin.</p><div id="lines"></div></div>
+<div class="view" id="values" hidden><h1>Arvot</h1><p>Käyrä näyttää viimeisen minuutin. Nimen alla ovat pienin ja suurin arvo yhteyden aikana.</p><div id="lines"></div></div>
 
 <div class="view" id="trip" hidden>
 <h1>Kiihdytys 0–100 km/h</h1>
@@ -167,7 +188,7 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const clock=()=>performance.now();
 
 // Sovellus vain lukee autoa. Muut komennot (esim. 04, koodien poisto) estetään tässä.
-const ALLOWED=/^(AT(Z|I|RV|E0|L0|S0|H0|AT1|SP[0-9A-C])|01[0-9A-F]{2,3}|03)$/;
+const ALLOWED=/^(AT(Z|I|RV|E0|L0|S0|H0|AT1|SP[0-9A-C])|01[0-9A-F]{2,3}|02[0-9A-F]{2}00|03|07|0A)$/;
 
 // link: {connected, write(teksti) -> Promise, onData(teksti)}
 class Elm{
@@ -217,13 +238,26 @@ else{const b=bytesOf(line);if(b)out.push(b)}
 finish();
 return out.filter(m=>m[0]===service+0x40);
 }
+const hex2=n=>n.toString(16).toUpperCase().padStart(2,"0");
+const dtc=(a,b)=>"PCBU"[a>>6]+(a>>4&3)+(a&15).toString(16).toUpperCase()+hex2(b);
+// Palvelu 01, PID 01: vikavalo ja päästötestit (bensiinimoottori). Testi on [nimi, valmis].
+function parseStatus(messages){
+const all=messages.filter(m=>m[1]===1&&m.length>=6);
+if(!all.length)return null;
+const tests=new Map(),note=(name,has,open)=>{if(has)tests.set(name,tests.get(name)!==false&&!open)};
+for(const[,,,b,c,d]of all){
+["Sytytyskatkot","Polttoainejärjestelmä","Muut osat"].forEach((n,i)=>note(n,b>>i&1,b>>i+4&1));
+if(!(b&8))["Katalysaattori","Katalysaattorin lämmitys","Polttoainehöyryt","Toisioilma","Hiukkassuodatin","Happitunnistimet","Happitunnistinten lämmitys","EGR tai venttiilien ajoitus"].forEach((n,i)=>note(n,c>>i&1,d>>i&1));
+}
+return{lamp:all.some(m=>m[2]&128),tests:[...tests]};
+}
 function parseDtcs(messages){
 const codes=new Set();
 for(const m of messages){
 // CAN-autoissa palvelutunnusta seuraa koodien määrä, vanhemmissa koodit alkavat heti.
 for(let i=(m.length-1)%2?2:1;i+1<m.length;i+=2){
 if(!m[i]&&!m[i+1])continue;
-codes.add("PCBU"[m[i]>>6]+(m[i]>>4&3)+(m[i]&15).toString(16).toUpperCase()+m[i+1].toString(16).toUpperCase().padStart(2,"0"));
+codes.add(dtc(m[i],m[i+1]));
 }
 }
 return[...codes];
@@ -233,6 +267,7 @@ return[...codes];
 const PIDS=[[0x0C,2,.25,0,"rpm"],[0x0D,1,1,0,"speed"],[0x11,1,100/255,0,"throttle"],[0x10,2,.01,0,"maf"],[0x0B,1,1,0,"map"],[0x04,1,100/255,0,"load"],
 [0x05,1,1,-40,"coolant"],[0x0F,1,1,-40,"intake"],[0x0E,1,.5,-64,"timing"],[0x06,1,100/128,-100,"stft"],[0x07,1,100/128,-100,"ltft"],[0x2F,1,100/255,0,"fuel"],
 [0x42,2,.001,0,"volt"],[0x46,1,1,-40,"ambient"],[0x5C,1,1,-40,"oil"]].map(([pid,bytes,scale,offset,key])=>({pid,bytes,scale,offset,key}));
+const decode=(p,bytes)=>bytes.slice(0,p.bytes).reduce((a,b)=>a*256+b,0)*p.scale+p.offset;
 const ENGINE_LITERS=1.8,QUICK=["rpm","speed","throttle","maf","lph","l100"];
 
 class Car{
@@ -297,7 +332,7 @@ if(r.result==="lost")return"lost";
 const m=r.result==="ok"&&parseMessages(r.reply,1).find(x=>x.length>=2+p.bytes&&x[1]===p.pid);
 if(m){
 this.failures=0;
-this.set(key,m.slice(2,2+p.bytes).reduce((a,b)=>a*256+b,0)*p.scale+p.offset);
+this.set(key,decode(p,m.slice(2)));
 this.updateFuel();
 return"ok";
 }
@@ -314,10 +349,30 @@ const lph=rpm>0?air*3600/(14.7*745):0;  // bensiini: seossuhde 14,7 ja tiheys no
 this.set("lph",lph);
 if(speed>=5)this.set("l100",lph/speed*100);else delete this.data.l100;
 }
-// Koodit tai null, jos luku ei onnistunut
-async readDtcs(){
-const r=await this.elm.command("03",8000),m=parseMessages(r.reply,3);
+// Koodit tai null, jos luku ei onnistunut. Palvelut: 03 tallennetut, 07 odottavat, 0A pysyvät.
+async readDtcs(service="03"){
+const r=await this.elm.command(service,8000),m=parseMessages(r.reply,parseInt(service,16));
 return r.result==="ok"&&m.length?parseDtcs(m):null;
+}
+// Kaikki vikatiedot. Pelkkää lukemista: mitään ei poisteta eikä nollata.
+async readReport(){
+const stored=await this.readDtcs();
+if(!stored)return null;
+const pending=await this.readDtcs("07"),permanent=await this.readDtcs("0A");
+const s=await this.elm.command("0101",5000);
+return{stored,pending,permanent,status:s.result==="ok"?parseStatus(parseMessages(s.reply,1)):null,freeze:stored.length?await this.readFreeze():null};
+}
+// Auton tila hetkellä, jolloin vika tallentui.
+async readFreeze(){
+const ask=async pid=>{const r=await this.elm.command("02"+hex2(pid)+"00",4000);return r.result==="ok"&&parseMessages(r.reply,2).find(m=>m[1]===pid&&m.length>3)};
+const first=await ask(2);
+if(!first||first.length<5||!first[3]&&!first[4])return null;
+const values={};
+for(const key of["rpm","speed","coolant","load","throttle","stft","ltft","intake"]){
+const p=PIDS.find(x=>x.key===key),m=await ask(p.pid);
+if(m&&m.length>=3+p.bytes)values[key]=decode(p,m.slice(3));
+}
+return{code:dtc(first[3],first[4]),values};
 }
 }
 
@@ -334,6 +389,9 @@ if(c==="ATZ"||c==="ATI")return"ELM327 v1.5";
 if(c==="ATRV")return"14.1V";
 if(c.startsWith("AT"))return"OK";
 if(c==="03")return"430201330420";  // P0133 ja P0420
+if(c==="07")return"47010171";  // P0171 odottaa vahvistusta
+if(c==="0A")return"4A00";
+if(c.startsWith("02"))return{"020200":"4202000133","020C00":"420C001F40","020D00":"420D0050","020500":"42050081","020400":"42040066"}[c]||"NO DATA";
 const pid=parseInt(c.slice(2,4),16);
 // 40 sekunnin ajo: paikallaan, kiihdytys, tasainen ajo, jarrutus. Ensimmäinen kierros rauhallisesti kylmällä moottorilla.
 const s=(clock()-this.start)/1000,t=s%40,brisk=s>=40,up=t>=3&&t<14,cruise=t>=14&&t<27;
@@ -342,7 +400,7 @@ const shifts=up&&brisk?[46,86,120,150]:[22,42,62,88],gear=shifts.findIndex(v=>sp
 const rpm=Math.max(750+15*Math.sin(t*5),speed*[130,72,49,37,29][gear<0?4:gear]),throttle=up?(brisk?70:40):cruise?22:13;
 const hex=(v,bytes=1)=>"41"+c.slice(2,4)+Math.max(0,Math.round(v)).toString(16).toUpperCase().padStart(bytes*2,"0");
 switch(pid){
-case 0x00:return"41009E3F8001";case 0x20:return"412000020001";case 0x40:return"414044000000";
+case 0x00:return"41009E3F8001";case 0x01:return"410182076504";case 0x20:return"412000020001";case 0x40:return"414044000000";
 case 0x04:return hex(throttle*1.3*2.55);case 0x05:return hex(40+Math.min(89,48+s*.8));case 0x06:return hex(129+Math.sin(t*2));case 0x07:return hex(131);
 case 0x0B:return hex(25+throttle);case 0x0C:return hex(rpm*4,2);case 0x0D:return hex(speed);case 0x0E:return hex((18+4*Math.sin(t)+64)*2);case 0x0F:return hex(61);
 case 0x10:return hex(rpm/1000*(up?(brisk?17:13):cruise?4.6:2.6)*100,2);case 0x11:return hex(throttle*2.55);
@@ -351,7 +409,7 @@ case 0x2F:return hex(62*2.55);case 0x42:return hex(14100+100*Math.sin(t),2);case
 return"NO DATA";
 }
 }
-root.OBD={Elm,Car,SimLink,parseMessages,parseDtcs,sleep};
+root.OBD={Elm,Car,SimLink,parseMessages,parseDtcs,parseStatus,sleep};
 })(typeof window==="undefined"?globalThis:window);
 
 // BLE-yhteys ELM327-adapteriin selaimen Web Bluetooth -rajapinnalla (iPhonessa Bluefy-selain).
@@ -430,7 +488,7 @@ const error=new Error("Laite ei vastaa ELM327-komentoihin");error.wrongDevice=tr
 "use strict";
 {
 const {Elm,Car,SimLink,sleep}=OBD;
-const state={status:Ble.supported()?"idle":"unsupported",demo:false,adapter:"",values:{},found:[],dtcStatus:"none",dtcs:[],speedAt:0,error:""};
+const state={status:Ble.supported()?"idle":"unsupported",demo:false,adapter:"",values:{},found:[],dtcStatus:"none",dtcs:[],report:null,error:""};
 const home=state.status,lines=[];
 let session=null,wantDtcs=false;
 const log=text=>{lines.push(new Date().toLocaleTimeString("fi-FI")+" "+text);if(lines.length>400)lines.splice(100,1)};  // alku säilyy, koska vika näkyy usein siinä
@@ -456,7 +514,7 @@ if(old&&old.link)old.link.close();else if(old&&old.device)try{old.device.gatt.di
 dim(true);
 if(screen){screen.release().catch(()=>{});screen=null}
 clear(home);
-Object.assign(state,{demo:false,dtcStatus:"none",dtcs:[],error});
+Object.assign(state,{demo:false,dtcStatus:"none",dtcs:[],report:null,error});
 }
 // Lukee autoa, kunnes yhteys katkeaa tai käyttäjä lopettaa.
 async function read(mine){
@@ -467,13 +525,13 @@ if(result==="ok"&&live()){state.status="running";mine.seen=true}
 while(result==="ok"&&live()){
 if(wantDtcs){
 wantDtcs=false;
-const codes=await car.readDtcs();
+const report=await car.readReport();
 if(!live())return;
-state.dtcs=codes||[];state.dtcStatus=codes?"done":"failed";
+state.report=report;state.dtcs=report?report.stored:[];state.dtcStatus=report?"done":"failed";
 }
 result=await car.poll();
 if(!live())return;
-state.values=car.values();state.speedAt=car.data.speed?car.data.speed.at:0;
+state.values=car.values();
 }
 if(!live()||result==="lost")return;
 clear("silent");
@@ -522,6 +580,197 @@ run({},async()=>new SimLink());
 readFaults(){if(state.status==="running"){state.dtcStatus="reading";wantDtcs=true}}
 };
 }
+
+// Ajojen tallennus puhelimeen (IndexedDB), käyrät ja CSV-vienti. Rivi sekunnissa.
+"use strict";
+{
+const SAVE_EVERY=10,CHUNK=120,END_AFTER=180;  // riviä, riviä, sekuntia moottorin sammumisesta
+let db=null;
+const memory={drives:new Map(),rows:new Map()};  // jos selain ei salli tietokantaa
+const ready=new Promise(done=>{
+try{
+const q=indexedDB.open("civic-drives",1);
+q.onupgradeneeded=()=>{q.result.createObjectStore("drives",{keyPath:"id"});q.result.createObjectStore("rows",{keyPath:"key"})};
+q.onsuccess=()=>{db=q.result;done()};q.onerror=q.onblocked=()=>done();
+}catch(e){done()}
+});
+const ask=async(store,mode,work)=>{
+await ready;
+if(!db)return null;
+return new Promise((ok,no)=>{const t=db.transaction(store,mode),q=work(t.objectStore(store));t.oncomplete=()=>ok(q&&q.result);t.onerror=t.onabort=()=>no(t.error)});
+};
+const rowKey=(id,n)=>id+"/"+String(n).padStart(5,"0"),range=id=>IDBKeyRange.bound(id+"/",id+"0",false,true);
+const store={
+async put(name,value){await ready;if(!db){memory[name].set(value.id||value.key,structuredClone(value));return}await ask(name,"readwrite",s=>s.put(value))},
+async drives(){await ready;return(db?await ask("drives","readonly",s=>s.getAll()):[...memory.drives.values()]).sort((a,b)=>b.start-a.start)},
+async rows(id){await ready;const parts=db?await ask("rows","readonly",s=>s.getAll(range(id))):[...memory.rows.values()].filter(r=>r.key.startsWith(id+"/"));return parts.flatMap(p=>p.rows)},
+async remove(id){await ready;if(!db){memory.drives.delete(id);for(const k of memory.rows.keys())if(k.startsWith(id+"/"))memory.rows.delete(k);return}
+await ask("rows","readwrite",s=>s.delete(range(id)));await ask("drives","readwrite",s=>s.delete(id))}
+};
+
+// --- Tallennin ---
+let auto=true,rec=null,muted=false,engineAt=0,lastAt=0,failed=false,changed=()=>{};
+try{auto=localStorage.getItem("civic-auto-record")!=="0"}catch(e){}
+function start(){
+const now=Date.now();
+rec={meta:{id:String(now),start:now,demo:App.state.demo,s:0,km:0,l:0,max:0},part:[],n:0,rows:0};
+engineAt=now;lastAt=0;failed=false;changed();
+}
+async function flush(r=rec){
+if(!r||!r.rows)return;
+try{await store.put("rows",{key:rowKey(r.meta.id,r.n),rows:r.part.slice()});await store.put("drives",{...r.meta})}
+catch(e){failed=true}
+}
+async function finish(){
+const r=rec;rec=null;
+if(!r)return;
+if(r.rows<5)await store.remove(r.meta.id).catch(()=>{});else await flush(r);
+changed();
+}
+function sample(){
+const s=App.state,v=s.values,now=Date.now(),on=s.status==="running";
+if(!on||v.rpm===0)muted=false;  // käsin lopetettu tallennus ei ala itsestään ennen seuraavaa käynnistystä
+if(rec&&on&&rec.meta.demo!==s.demo||rec&&rec.meta.demo&&!on)finish();
+if(!rec&&auto&&!muted&&on&&!s.demo&&v.rpm>400)start();
+if(!rec)return;
+if(v.rpm>0)engineAt=now;
+if(now-engineAt>END_AFTER*1000){finish();return}
+if(!on||!Object.keys(v).length)return;
+const m=rec.meta,dt=lastAt?Math.min(5,(now-lastAt)/1000):0;  // tauko sivun ollessa piilossa ei kasvata matkaa
+lastAt=now;
+m.s+=dt;m.km+=(v.speed||0)*dt/3600;m.l+=(v.lph||0)*dt/3600;m.max=Math.max(m.max,v.speed||0);
+if(rec.part.length>=CHUNK){rec.part=[];rec.n++}
+rec.part.push([Math.round((now-m.start)/1000),...METRICS.map(x=>v[x[0]]==null?null:Math.round(v[x[0]]*100)/100)]);
+rec.rows++;
+if(rec.rows%SAVE_EVERY===0||rec.part.length===CHUNK)flush();
+}
+document.addEventListener("visibilitychange",()=>{if(document.hidden)flush()});
+addEventListener("pagehide",()=>{flush()});
+
+// Suomalainen Excel ja Numbers avaavat puolipisteet ja desimaalipilkut suoraan.
+const plain=t=>t.replace(/\u00ad/g,"");
+function csv(meta,rows){
+const head=["Aika","Sekunnit",...METRICS.map(m=>plain(m[1])+" ("+m[2]+")")];
+const time=sec=>{const d=new Date(meta.start+sec*1000),p=n=>String(n).padStart(2,"0");return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+" "+p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds())};
+return[head.join(";"),...rows.map(r=>[time(r[0]),...r.map(v=>v==null?"":String(v).replace(".",","))].join(";"))].join("\r\n");
+}
+window.Drives={store,csv,start,finish};
+
+addEventListener("DOMContentLoaded",()=>{
+const make=(tag,text,parent,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;if(parent)parent.append(e);return e};
+const num=(v,d)=>v.toLocaleString("fi-FI",{minimumFractionDigits:d,maximumFractionDigits:d});
+const length=s=>{const m=Math.floor(s/60);return m<1?Math.round(s)+" s":m<60?m+" min":Math.floor(m/60)+" h "+m%60+" min"};
+const day=t=>new Date(t).toLocaleString("fi-FI",{weekday:"short",day:"numeric",month:"numeric",year:"numeric",hour:"2-digit",minute:"2-digit"});
+const average=m=>m.km>=.3?num(m.l/m.km*100,1)+" l/100 km":"–";
+const view=document.getElementById("trip");
+make("h2","Ajot",view);
+const status=make("p","",view),row=make("div","",view,"row"),toggle=make("button","",row),autoButton=make("button","",row);
+toggle.id="xRecord";autoButton.id="xAuto";
+const list=make("ul","",view);list.id="xDrives";list.style.marginTop="12px";
+toggle.onclick=()=>{if(rec){muted=true;finish()}else{start();sample()}};
+autoButton.onclick=()=>{auto=!auto;try{localStorage.setItem("civic-auto-record",auto?"1":"0")}catch(e){}labels()};
+function labels(){
+toggle.textContent=rec?"Lopeta tallennus":"Tallenna ajo";toggle.className=rec?"main":"";
+autoButton.textContent="Automaattinen: "+(auto?"päällä":"pois");autoButton.setAttribute("aria-pressed",auto);
+status.textContent=failed?"Tallennus ei onnistu. Puhelimen muisti voi olla täynnä.":rec?"Tallennetaan: "+length(rec.meta.s)+", "+num(rec.meta.km,1)+" km.":auto?"Tallennus alkaa itsestään, kun moottori käy. Ajot pysyvät tässä puhelimessa.":"Ajot pysyvät tässä puhelimessa.";
+}
+async function refresh(){
+labels();
+let all=[];try{all=await store.drives()}catch(e){failed=true;labels()}
+list.replaceChildren(...all.filter(m=>!rec||m.id!==rec.meta.id).map(m=>{
+const li=make("li",""),b=make("button","",li,"drive");
+make("span",day(m.start)+(m.demo?" · demo":""),b);make("small",num(m.km,1)+" km · "+length(m.s)+" · "+average(m),b);
+b.onclick=()=>openDrive(m);return li;
+}));
+}
+changed=refresh;
+
+// --- Yhden ajon ikkuna ---
+const dialog=make("dialog","",document.body);dialog.id="xDrive";
+dialog.onclick=e=>{if(e.target===dialog)dialog.close()};
+async function openDrive(m){
+let rows=[];try{rows=await store.rows(m.id)}catch(e){}
+dialog.replaceChildren();
+make("h2",day(m.start),dialog);
+const facts=make("div","",dialog,"facts");
+for(const[name,value]of[["Pituus",num(m.km,1)+" km"],["Aika",length(m.s)],["Huippu",num(m.max,0)+" km/h"],["Kulutus",average(m)]]){const c=make("div","",facts);make("small",name,c);make("b",value,c)}
+let picker=null;
+const have=METRICS.map((x,i)=>[x,i+1]).filter(([,i])=>rows.some(r=>r[i]!=null));
+if(have.length){
+const caption=make("p","",dialog),chart=make("div","",dialog,"chart"),choices=make("div","","","pick two");picker=choices;
+const draw=([metric,i],button)=>{
+for(const b of choices.children)b.setAttribute("aria-pressed",b===button);
+const points=rows.filter(r=>r[i]!=null),values=points.map(r=>r[i]),low=values.reduce((a,b)=>Math.min(a,b)),high=values.reduce((a,b)=>Math.max(a,b)),end=rows[rows.length-1][0]||1,span=high-low||1,step=Math.ceil(points.length/400);
+caption.textContent=plain(metric[1])+": "+num(low,metric[3])+" … "+num(high,metric[3])+" "+metric[2];
+chart.innerHTML='<svg viewBox="0 0 100 40" preserveAspectRatio="none" role="img"><polyline/></svg>';
+chart.firstChild.setAttribute("aria-label",caption.textContent);
+chart.querySelector("polyline").setAttribute("points",points.filter((_,n)=>n%step===0).map(r=>(r[0]/end*100).toFixed(2)+","+(38-(r[i]-low)/span*36).toFixed(2)).join(" "));
+};
+for(const h of have){const b=make("button",h[0][1],choices);b.onclick=()=>draw(h,b)}
+draw(have[0],choices.firstChild);
+}
+make("h3","Vie taulukkona (CSV)",dialog);
+const text=csv(m,rows),d=new Date(m.start),p=n=>String(n).padStart(2,"0"),name="ajo-"+d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+"-"+p(d.getHours())+p(d.getMinutes())+".csv";
+const tools=make("div","",dialog,"row"),share=make("button","Jaa tai tallenna",tools,"main"),copy=make("button","Kopioi",tools),note=make("p","",dialog);
+note.setAttribute("role","status");
+share.onclick=async()=>{
+const file=new File(["\ufeff"+text],name,{type:"text/csv"});
+try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file]});return}}catch(e){if(e.name==="AbortError")return}
+const a=make("a","",document.body);a.href=URL.createObjectURL(file);a.download=name;a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+note.textContent="Jos tiedosto ei lataudu, käytä Kopioi-nappia.";
+};
+copy.onclick=async()=>{
+try{await navigator.clipboard.writeText(text);note.textContent="Kopioitu. Liitä teksti taulukkoon tai viestiin."}
+catch(e){const box=make("textarea","");box.readOnly=true;box.value=text;note.replaceChildren("Valitse ja kopioi teksti itse.",box);box.focus();box.select()}
+};
+if(picker){make("h3","Käyrän mittaus",dialog);dialog.append(picker)}
+const gone=make("button","Poista ajo",dialog,"danger");let sure=false;
+gone.onclick=async()=>{if(!sure){sure=true;gone.textContent="Paina uudelleen, niin ajo poistetaan";return}await store.remove(m.id).catch(()=>{});dialog.close();refresh()};
+const close=make("button","Sulje",dialog);close.id="xDriveClose";close.onclick=()=>dialog.close();
+dialog.showModal();dialog.scrollTop=0;
+}
+refresh();
+setInterval(()=>{sample();labels()},1000);
+});
+}
+
+// Vikakoodien lisätiedot: vikavalo, odottavat ja pysyvät koodit, tilannekuva ja päästötestit.
+"use strict";
+addEventListener("DOMContentLoaded",()=>{
+const make=(tag,text,parent)=>{const e=document.createElement(tag);e.textContent=text;if(parent)parent.append(e);return e};
+const box=make("div","",document.getElementById("faults"));
+let drawn=null;
+const list=(title,help,codes)=>{
+make("h2",title,box);
+if(codes===null){make("p","Auto ei kerro näitä.",box);return}
+if(!codes.length){make("p","Ei koodeja.",box);return}
+make("p",help,box);
+const ul=make("ul","",box);
+for(const c of codes){const li=make("li",c,ul);make("br","",li);make("small",CODES[c]||"Tälle koodille ei ole selitystä.",li)}
+};
+setInterval(()=>{
+const r=App.state.report;
+if(r===drawn)return;
+drawn=r;box.replaceChildren();
+if(!r)return;
+if(r.freeze){
+make("h2","Tilanne vian tallentuessa",box);make("p","Koodi "+r.freeze.code,box);
+const facts=make("div","",box);facts.className="facts pair";
+for(const key in r.freeze.values){
+const[,name,unit,digits]=METRICS.find(m=>m[0]===key),cell=make("div","",facts);
+make("small",name,cell);make("b",r.freeze.values[key].toLocaleString("fi-FI",{maximumFractionDigits:digits})+" "+unit,cell);
+}
+}
+list("Odottavat koodit","Vika on havaittu, mutta auto ei ole vielä vahvistanut sitä.",r.pending);
+list("Pysyvät koodit","Nämä poistuvat vasta, kun auto on itse todennut korjauksen.",r.permanent);
+make("h2","Päästötestit",box);
+if(!r.status){make("p","Auto ei kerro testien tilaa.",box);return}
+const open=r.status.tests.filter(t=>!t[1]).length;
+make("p",(r.status.lamp?"Vikavalo palaa. ":"Vikavalo ei pala. ")+(open?open+" testiä on kesken. Ne valmistuvat tavallisessa ajossa.":"Kaikki testit ovat valmiit."),box);
+const ul=make("ul","",box);ul.className="tests";
+for(const[name,ok]of r.status.tests){const li=make("li",name,ul);make("b",ok?"Valmis":"Kesken",li)}
+},200);
+});
 
 // Liittää istunnon näkymään: vastaa näkymän /api-pyyntöihin ja lisää yhteyteen liittyvät napit.
 "use strict";
@@ -577,13 +826,16 @@ const MAX_RPM=7000,COLD_BELOW=70,COLD_RPM=3000,HOT_FROM=110,LOW_VOLT=12;
 const METRICS=[["speed","Nopeus","km/h",0,0,200],["rpm","Kierrokset","r/min",0,0,MAX_RPM],["l100","Kulutus","l/100 km",1,0,15],["lph","Kulutus nyt","l/h",1,0,15],["coolant","Jäähdytys\u00adneste","°C",0,40,120],["volt","Jännite","V",1,10,15],
 ["fuel","Polttoaine","%",0,0,100],["ambient","Ulkoilma","°C",0,-30,40],["throttle","Kaasuläppä","%",0,0,100],["load","Moottorin kuorma","%",0,0,100],["intake","Imuilma","°C",0,-20,80],
 ["oil","Moottoriöljy","°C",0,40,150],["maf","Ilmamassa","g/s",1,0,120],["map","Imusarjan paine","kPa",0,0,110],["timing","Sytytys\u00adennakko","°",1,-10,50],["stft","Seoskorjaus, lyhyt","%",1,-25,25],["ltft","Seoskorjaus, pitkä","%",1,-25,25]];
-const CODES={P0128:"Jäähdytysneste lämpenee liian hitaasti (termostaatti)",P0133:"Happitunnistin 1 reagoi hitaasti",P0135:"Happitunnistimen 1 lämmitys",P0141:"Happitunnistimen 2 lämmitys",P0171:"Seos liian laiha",P0172:"Seos liian rikas",P0300:"Satunnaisia sytytyskatkoja",P0301:"Sytytyskatkoja, sylinteri 1",P0302:"Sytytyskatkoja, sylinteri 2",P0303:"Sytytyskatkoja, sylinteri 3",P0304:"Sytytyskatkoja, sylinteri 4",P0335:"Kampiakselin asentotunnistin",P0340:"Nokka-akselin asentotunnistin",P0420:"Katalysaattorin teho alle rajan",P0442:"Pieni vuoto polttoainehöyryjärjestelmässä",P0455:"Suuri vuoto polttoainehöyryjärjestelmässä",P0562:"Järjestelmän jännite matala"};
+const CODES={P0010:"Nokka-akselin säätöventtiili",P0011:"Nokka-akselin ajoitus liian aikaisella",P0012:"Nokka-akselin ajoitus liian myöhäisellä",P0030:"Happitunnistimen 1 lämmityspiiri",P0101:"Ilmamassamittarin lukema poikkeaa",P0102:"Ilmamassamittarin signaali matala",P0103:"Ilmamassamittarin signaali korkea",P0107:"Imusarjan paineanturi, signaali matala",P0108:"Imusarjan paineanturi, signaali korkea",P0112:"Imuilman lämpötila-anturi, signaali matala",P0113:"Imuilman lämpötila-anturi, signaali korkea",P0117:"Jäähdytysnesteen lämpötila-anturi, signaali matala",P0118:"Jäähdytysnesteen lämpötila-anturi, signaali korkea",P0122:"Kaasuläpän asentotunnistin, signaali matala",P0123:"Kaasuläpän asentotunnistin, signaali korkea",P0125:"Jäähdytysneste ei lämpene riittävästi",P0131:"Happitunnistin 1, jännite matala",P0132:"Happitunnistin 1, jännite korkea",P0134:"Happitunnistin 1 ei toimi",P0137:"Happitunnistin 2, jännite matala",P0138:"Happitunnistin 2, jännite korkea",P0139:"Happitunnistin 2 reagoi hitaasti",P0201:"Suutin 1, virtapiiri",P0202:"Suutin 2, virtapiiri",P0203:"Suutin 3, virtapiiri",P0204:"Suutin 4, virtapiiri",P0325:"Nakutustunnistimen virtapiiri",P0339:"Kampiakselin asentotunnistin, katkonainen signaali",P0351:"Sytytyspuola 1, virtapiiri",P0352:"Sytytyspuola 2, virtapiiri",P0353:"Sytytyspuola 3, virtapiiri",P0354:"Sytytyspuola 4, virtapiiri",P0401:"Pakokaasun takaisinkierrätys (EGR), virtaus liian pieni",P0441:"Polttoainehöyryjärjestelmän virtaus väärä",P0443:"Polttoainehöyryventtiilin virtapiiri",P0456:"Hyvin pieni vuoto polttoainehöyryjärjestelmässä",P0457:"Polttoainehöyryvuoto, tarkista tankin korkki",P0500:"Nopeustunnistin",P0505:"Tyhjäkäynnin säätö",P0506:"Tyhjäkäynti liian matala",P0507:"Tyhjäkäynti liian korkea",P0563:"Järjestelmän jännite korkea",P0700:"Vaihteiston ohjauksessa vika",P0128:"Jäähdytysneste lämpenee liian hitaasti (termostaatti)",P0133:"Happitunnistin 1 reagoi hitaasti",P0135:"Happitunnistimen 1 lämmitys",P0141:"Happitunnistimen 2 lämmitys",P0171:"Seos liian laiha",P0172:"Seos liian rikas",P0300:"Satunnaisia sytytyskatkoja",P0301:"Sytytyskatkoja, sylinteri 1",P0302:"Sytytyskatkoja, sylinteri 2",P0303:"Sytytyskatkoja, sylinteri 3",P0304:"Sytytyskatkoja, sylinteri 4",P0335:"Kampiakselin asentotunnistin",P0340:"Nokka-akselin asentotunnistin",P0420:"Katalysaattorin teho alle rajan",P0442:"Pieni vuoto polttoainehöyryjärjestelmässä",P0455:"Suuri vuoto polttoainehöyryjärjestelmässä",P0562:"Järjestelmän jännite matala"};
+window.CODES=CODES;window.METRICS=METRICS;
 const COLORS=[["Sininen","#4db8ff"],["Turkoosi","#2dd4cf"],["Vihreä","#3ddc84"],["Keltainen","#ffd23d"],["Oranssi","#ff9a3d"],["Punainen","#ff6b5e"],["Pinkki","#ff7ac0"],["Violetti","#ab8dff"],["Valkoinen","#f2f2ee"]];
 // taustan nimi ja värit: bg, panel, track, ink, soft, off, zone, seg, sheet
 const GROUNDS={musta:["Musta","#000","#15171a","#2a2e33","#fff","#aab2ba","#23272b","#4a1f1c","#15181a","#1b1e22"],
 harmaa:["Harmaa","#1c1f23","#2a2e34","#3c424a","#fff","#b9c0c8","#383e45","#5c2a26","#282c31","#2a2e34"],
 sininen:["Yönsininen","#071426","#10233d","#21395a","#fff","#a9bdd6","#1b3150","#4f2230","#0e2038","#132a48"],
 vaalea:["Vaalea","#f3f4f5","#fff","#d3d8dd","#0d1013","#4c545c","#d3d8dd","#f3bcb6","#e6e9ec","#fff"]};
+// Yötila korvaa kaikki värit punaisen sävyillä mutta ei muuta tallennettua asettelua.
+const NIGHT=["Yö","#000","#120302","#3a0d07","#ff4a2e","#c23a24","#230704","#3a0d07","#140403","#170504"];
 const show=(id,on)=>{$(id).hidden=!on};
 const number=(v,d)=>v.toLocaleString("fi-FI",{minimumFractionDigits:d,maximumFractionDigits:d});
 const post=(path,body)=>fetch(path,{method:"POST",body:new URLSearchParams(body||{})}).catch(()=>{});
@@ -625,7 +877,7 @@ for(const i of list){if(i.t==="gauge"&&Object.hasOwn(FACES,o.face))i.s=o.face;if
 }
 return p;
 }
-let prefs,editing=false,view="drive",now={},demo=false,running=false,misses=0,foundKey="",codeKey="";
+let prefs,night=!!load("civic-night",{on:false}).on,editing=false,view="drive",now={},demo=false,running=false,misses=0,foundKey="",codeKey="";
 
 // --- Mittarityylit. Jokainen palauttaa piirtofunktion (kierrokset, nopeus). ---
 const cls=(e,c)=>{if(e.getAttribute("class")!==c)e.setAttribute("class",c)};
@@ -736,12 +988,12 @@ const items=()=>sideways.matches?prefs.wide:prefs.tall;
 const columns=()=>sideways.matches?8:4;
 let parts=[];
 // Valkoinen ei näy vaalealla taustalla, joten se vaihtuu siellä mustaksi.
-const visible=c=>prefs.ground==="vaalea"&&c.toLowerCase()==="#f2f2ee"?"#0d1013":c;
+const visible=c=>night?"#ff3b24":prefs.ground==="vaalea"&&c.toLowerCase()==="#f2f2ee"?"#0d1013":c;
 function applyLook(){
-const root=document.documentElement.style,g=GROUNDS[prefs.ground];
+const root=document.documentElement.style,g=night?NIGHT:GROUNDS[prefs.ground];
 ["bg","panel","track","ink","soft","off","zone","seg","sheet"].forEach((k,i)=>root.setProperty("--"+k,g[i+1]));
-root.setProperty("--accent",visible(prefs.color));root.colorScheme=prefs.ground==="vaalea"?"light":"dark";
-document.body.classList.toggle("plain",prefs.plain);
+root.setProperty("--accent",visible(prefs.color));root.colorScheme=prefs.ground==="vaalea"&&!night?"light":"dark";
+document.body.classList.toggle("plain",prefs.plain);document.body.classList.toggle("night",night);$("night").setAttribute("aria-pressed",night);
 save("civic-layout",prefs);
 parts=[];
 $("drive").replaceChildren(...items().map((item,i)=>{
@@ -774,13 +1026,13 @@ for(const p of parts)if(p.frame)p.frame(at.rpm,at.speed,t);
 }
 
 // --- Arvot ja käyrät ---
-const lines={},history={};let sampled=0;
+const lines={},history={},extremes={};let sampled=0;
 function remember(t){
 if(t-sampled<1000)return;
 sampled=t;
 for(const [key] of METRICS){
 const h=history[key]=history[key]||[];
-if(now[key]!=null)h.push([t,now[key]]);
+if(now[key]!=null){h.push([t,now[key]]);const e=extremes[key]=extremes[key]||[now[key],now[key]];e[0]=Math.min(e[0],now[key]);e[1]=Math.max(e[1],now[key])}
 while(h.length&&t-h[0][0]>60000)h.shift();
 }
 if(view==="values")drawCurves(t);
@@ -797,11 +1049,12 @@ if(!lines[key]){
 if(now[key]==null)continue;
 const box=make("div","");box.className="line";
 box.innerHTML='<span></span><svg viewBox="0 0 100 28" preserveAspectRatio="none" aria-hidden="true"><polyline/></svg><span><b></b> <small></small></span>';
-box.children[0].textContent=label;box.querySelector("small").textContent=unit;
-lines[key]={box,value:box.querySelector("b"),curve:box.querySelector("polyline")};
+box.children[0].append(label,document.createElement("br"),make("small",""));box.lastChild.querySelector("small").textContent=unit;
+lines[key]={box,range:box.querySelector("small"),value:box.querySelector("b"),curve:box.querySelector("polyline")};
 $("lines").replaceChildren(...METRICS.filter(m=>lines[m[0]]).map(m=>lines[m[0]].box));
 }
 setText(lines[key].value,now[key]==null?"–":number(now[key],digits));
+const e=extremes[key];setText(lines[key].range,e?number(e[0],digits)+" … "+number(e[1],digits):"");
 }
 }
 
@@ -812,7 +1065,7 @@ function switchMode(){
 trip=demo?emptyTrip():load("civic-trip",emptyTrip());
 best=demo?{s:null}:load("civic-best",{s:null});
 run=null;armed=0;before=null;
-for(const k in history)delete history[k];
+for(const k in history){delete history[k];delete extremes[k]}
 }
 function measure(t){
 const v=now.speed,dt=before?t-before.t:0;
@@ -878,7 +1131,7 @@ done:(s.demo?"Demo: ":"")+(s.dtcs.length?"autossa on tallennettuna":"ei tallenne
 const codes=s.dtcStatus==="done"?s.dtcs:[],key=codes.join();
 if(key===codeKey)return;
 codeKey=key;
-$("codes").replaceChildren(...codes.map(c=>{const li=make("li",c);li.append(document.createElement("br"),make("small",CODES[c]||"Hae selitys koodilla ja automallilla."));return li}));
+$("codes").replaceChildren(...codes.map(c=>{const li=make("li",c);li.append(document.createElement("br"),make("small",CODES[c]||"Tälle koodille ei ole selitystä."));const a=make("a","Hae netistä");a.className="find";a.target="_blank";a.rel="noopener";a.href="https://www.google.com/search?q="+encodeURIComponent(c+" Honda Civic 1.8 2013");li.append(a);return li}));
 $("tabs").lastChild.textContent=codes.length?"Viat ("+codes.length+")":"Viat";
 }
 
@@ -912,11 +1165,16 @@ if(running){
 now=s.values;
 measure(t);remember(t);redraw(t);drawFaults(s);
 const n=notice(t);
+document.body.classList.toggle("alarm",!!n&&n[0]==="bad");
+// Ajossa ei muokata.
+const moving=!demo&&now.speed>5;
+if(moving&&editing)$("look").onclick();
+$("look").disabled=moving;
 $("bar").className=n?n[0]:"";
 setText($("text"),n?n[1]:demo?"Demo, simuloitu auto":"Yhdistetty: "+s.adapter);
 $("dot").className="on";
 }else{
-now={};before=null;wasCold=false;
+now={};before=null;wasCold=false;document.body.classList.remove("alarm");$("look").disabled=false;
 $("bar").className="";$("dot").className=s.status==="silent"||s.status==="lost"?"bad":"";
 setText($("text"),info[0]);setText($("title"),info[1]);setText($("help"),info[2]);
 show("search",s.status==="idle");
@@ -971,6 +1229,7 @@ $("undo").disabled=!undo.length;
 if(editing){$("bar").className="";setText($("text"),HINT)}
 applyLook();showView();
 };
+$("night").onclick=()=>{night=!night;save("civic-night",{on:night});applyLook();mark()};
 $("undo").onclick=()=>{if(undo.length){prefs=JSON.parse(undo.pop());$("undo").disabled=!undo.length;applyLook()}};
 
 const inside=(r,e)=>e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;

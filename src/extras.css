@@ -1,3 +1,11 @@
 #xError{color:var(--ink);border-left:4px solid var(--bad);padding-left:12px}
 #xBluefy{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;border-radius:10px;background:var(--accent);color:#000;font-weight:600;text-decoration:none}
 #xText{display:block;width:100%;height:28vh;margin:0 0 14px;padding:10px;border:1px solid var(--track);border-radius:10px;background:#000;color:#fff;font:13px/1.4 ui-monospace,Menlo,monospace}
+li .drive{display:block;width:100%;margin:0;padding:0;background:none;text-align:left;font-weight:600}
+.drive small{display:block;margin-top:2px}
+#xDrive{max-height:88%}
+#xDrive .facts,.pair{grid-template-columns:1fr 1fr}
+.chart svg{display:block;width:100%;height:150px;margin-bottom:12px;background:var(--bg);border-radius:10px}
+.chart polyline{fill:none;stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke}
+#xDriveClose{width:100%;margin-top:10px}
+.tests li{display:flex;justify-content:space-between;gap:12px}.tests b{font-weight:600}

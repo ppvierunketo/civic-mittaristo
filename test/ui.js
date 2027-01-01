@@ -30,7 +30,7 @@ async demo(){  // ei Bluetoothia: ohje ja demo
 const p=await open(false);await p.evaluate(()=>0);
 assert.equal(await p.evaluate(()=>App.state.status),"unsupported");await p.waitForTimeout(400);
 assert(await p.isVisible("#xBluefy"));await shot(p,"1-ei-bluetoothia");
-await p.click("#demo");await status(p,"running");await p.waitForTimeout(6000);await shot(p,"2-demo");
+await p.click("#demo");await status(p,"running");await p.waitForTimeout(4000);await shot(p,"2-demo");
 await p.setViewportSize({width:844,height:390});await p.waitForTimeout(500);await shot(p,"3-demo-vaaka");
 await p.setViewportSize(size);await p.click("#tabs >> text=Viat");await p.click("#read");await p.waitForSelector("text=P0420");await shot(p,"4-viat");
 await p.click("#stop");await p.waitForTimeout(400);assert.equal(await p.evaluate(()=>App.state.status),"unsupported");
@@ -45,6 +45,36 @@ await p.evaluate(()=>__t.device.gatt.disconnect());await status(p,"lost");await 
 assert.equal(await p.evaluate(()=>__t.connects),2);
 await p.click("#tabs >> text=Viat");await p.click("#xOpen2");assert((await p.inputValue("#xText")).includes("0100 ->"));await shot(p,"8-loki");await p.click("#xClose");
 await p.click("#xCut");await status(p,"idle");await p.waitForTimeout(1500);assert.equal(await p.evaluate(()=>App.state.status+__t.device.gatt.connected),"idlefalse");
+},
+async drives(){  // tallennus alkaa itsestään, säilyy latauksen yli, CSV, poisto
+const p=await open(true);await p.click("#search");await status(p,"running");await p.click("#tabs >> text=Matka");
+await p.waitForFunction(()=>document.querySelector("#xRecord").textContent==="Lopeta tallennus");
+await p.waitForTimeout(12500);await shot(p,"10-tallennus");
+await p.reload();await p.click("#demo");await status(p,"running");await p.click("#tabs >> text=Matka");  // kesken jäänyt ajo on tallessa
+await p.waitForSelector("#xDrives li");assert.equal(await p.locator("#xDrives li").count(),1);
+await p.click("#xRecord");await p.waitForTimeout(6500);await p.click("#xRecord");await p.waitForFunction(()=>document.querySelectorAll("#xDrives li").length===2);
+assert((await p.textContent("#xDrives")).includes("demo"));
+await p.locator("#xDrives li button").last().click();await shot(p,"11-ajo");
+const out=await p.evaluate(async()=>{const d=(await Drives.store.drives())[1];return[Drives.csv(d,await Drives.store.rows(d.id)),d]});
+const csvLines=out[0].split("\r\n");assert(csvLines.length>=11,"rivejä "+csvLines.length);assert(csvLines[0].startsWith("Aika;Sekunnit;Nopeus (km/h);Kierrokset"));assert(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d;\d+;\d/.test(csvLines[3]));
+const load=p.waitForEvent("download");await p.evaluate(()=>{navigator.canShare=undefined});await p.click("text=Jaa tai tallenna");assert(/^ajo-.*csv$/.test((await load).suggestedFilename()));
+await p.click("#xDrive .danger");await p.click("#xDrive .danger");await p.waitForFunction(()=>document.querySelectorAll("#xDrives li").length===1);
+},
+async look(){  // vanha asettelu säilyy, yötila, muokkauksen lukitus, hälytys, lisätiedot
+const layout={v:2,color:"#3ddc84",ground:"vaalea",plain:true,shift:5000,tall:[{t:"value",m:"oil",s:"palkki",w:4,h:5,c:"#ff7ac0"},{t:"eco",w:4,h:2},{t:"shift",w:4,h:1}],wide:[]};
+const p=await open(true,"if(!localStorage.getItem('civic-layout'))localStorage.setItem('civic-layout','"+JSON.stringify(layout)+"')");
+const saved=()=>p.evaluate(()=>JSON.parse(localStorage.getItem("civic-layout")));
+assert.deepEqual(await saved(),layout);
+await p.click("#night");assert.deepEqual(await saved(),layout);await p.reload();assert.equal(await p.getAttribute("#night","aria-pressed"),"true");
+await p.click("#search");await status(p,"running");await p.click("#look");assert(await p.isVisible("#tools"));
+await p.evaluate(()=>{T=window.__t;const r=T.sim.respond.bind(T.sim);T.sim.respond=c=>c.startsWith("010D")?"410D32":c.startsWith("0105")?"41059B":r(c)});
+await p.waitForFunction(()=>document.querySelector("#look").disabled&&document.querySelector("#tools").hidden);
+await p.waitForFunction(()=>document.body.classList.contains("alarm"));
+await p.click("#look",{force:true}).catch(()=>{});assert(await p.isHidden("#tools"));
+await p.evaluate(()=>localStorage.removeItem("civic-layout"));await p.evaluate(()=>{});
+await p.click("#tabs >> text=Arvot");await p.waitForFunction(()=>/\d … \d/.test(document.querySelector("#lines").textContent)&&document.querySelector("#lines polyline").getAttribute("points").includes(" "));await shot(p,"12-arvot-yo");
+await p.click("#tabs >> text=Viat");await p.click("#read");await p.waitForSelector("text=Päästötestit");await p.evaluate(()=>{document.querySelector("#faults").scrollTop=430});await shot(p,"13-viat");
+const q=await open(false);await q.click("#night");await q.click("#demo");await status(q,"running");await q.waitForTimeout(3500);await shot(q,"14-yo");
 },
 async second(){  // ensimmäinen palvelu ei vastaa: siirrytään 18F0:aan; virta pois ja päälle
 const p=await open(true,()=>{__t.muteFirst=true;__t.car=false});

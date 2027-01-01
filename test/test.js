@@ -24,7 +24,12 @@ for(let i=0;i<150;i++)assert.equal(await car.poll(),"ok");
 const v=car.values();
 for(const k of["rpm","speed","throttle","maf","load","coolant","intake","timing","stft","ltft","fuel","volt","ambient","lph"])assert(v[k]!=null,k+" puuttuu");
 near(v.volt,14.1,.2);near(v.fuel,62,.5);near(v.ambient,4);
-assert.deepEqual(await car.readDtcs(),["P0133","P0420"]);
+const report=await car.readReport();
+assert.deepEqual([report.stored,report.pending,report.permanent],[["P0133","P0420"],["P0171"],[]]);
+assert(report.status.lamp);assert.deepEqual(report.status.tests.filter(t=>!t[1]),[["Polttoainehöyryt",false]]);assert.equal(report.status.tests.length,7);
+assert.equal(report.freeze.code,"P0133");near(report.freeze.values.rpm,2000);near(report.freeze.values.speed,80);near(report.freeze.values.coolant,89);near(report.freeze.values.load,40);
+// Kaksi ohjainlaitetta: kesken, jos jommassakummassa on kesken
+assert.deepEqual(OBD.parseStatus(parseMessages("410100010000\r410100110000\r",1)),{lamp:false,tests:[["Sytytyskatkot",false]]});
 
 // Tunnetut arvot: 1726 r/min, 50 km/h, MAF 10 g/s -> 3,29 l/h -> 6,57 l/100 km
 const fixed=c=>c.startsWith("AT")?at(c):({"0100":"410000190000\r\r>","010C":"410C1AF8\r\r>","010D":"410D32\r\r>","0110":"411003E8\r\r>"}[c]||"?\r\r>");
@@ -32,8 +37,8 @@ let link=script(fixed);car=new Car(new Elm(link));
 assert.equal(await car.begin(),"ok");
 for(let i=0;i<12;i++)assert.equal(await car.poll(),"ok");
 near(car.get("rpm"),1726);near(car.get("speed"),50);near(car.get("lph"),3.29);near(car.get("l100"),6.57);near(car.get("volt"),12.4);
-assert(link.sent.every(c=>/^(AT|01|03$)/.test(c)));
-await assert.rejects(()=>car.elm.command("04"));await assert.rejects(()=>car.elm.command("ATPP0CSV23"));
+assert(link.sent.every(c=>/^(AT|01)/.test(c)));
+for(const c of["04","14FFFFFF","2F0100","0401","0201"])await assert.rejects(()=>car.elm.command(c));await assert.rejects(()=>car.elm.command("ATPP0CSV23"));
 
 // Protokolla 6 ei vastaa: automaattihaku
 let auto=false;
